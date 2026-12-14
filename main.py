@@ -1,28 +1,34 @@
-import asyncio
+import os
+import logging
+from dotenv import load_dotenv
 
 from bot import ChristmasBot
 from calculator import GoodnessCalculator
 from gift_distributor import GiftDistributor
-from dotenv import load_dotenv
-import os
-load_dotenv()
-BOT_TOKEN = os.getenv("BOT_TOKEN")
-async def main():
+
+logging.basicConfig(level=logging.INFO)
+
+
+def main():
+    load_dotenv()
+    bot_token = os.getenv("BOT_TOKEN")
+
+    if not bot_token:
+        logging.error("Ошибка: Не найден BOT_TOKEN в файле .env!")
+        return
+
     calculator = GoodnessCalculator()
     distributor = GiftDistributor()
 
-
     bot = ChristmasBot(
-        token=BOT_TOKEN,
+        token=bot_token,
         calculator=calculator,
-        distributor=distributor
+        distributor=distributor,
     )
 
-    await bot.run()
+    import asyncio
+    asyncio.run(bot.run())
 
 
 if __name__ == "__main__":
-    try:
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        print("Бот остановлен.")
+    main()
