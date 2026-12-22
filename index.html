@@ -217,42 +217,37 @@
     <div class="stats" id="stats"></div>
 
     <script>
-        // Инициализация Telegram Web App
         const tg = window.Telegram.WebApp;
-        tg.expand(); // Разворачиваем на весь экран
+        tg.expand();
         tg.ready();
-
-        // Настраиваем цвета под тему Telegram
-        document.body.style.background = tg.themeParams.bg_color || '#1a1a2e';
 
         let userId = tg.initDataUnsafe?.user?.id || 1;
 
-        async function answer(choice) {
-            // Блокируем кнопки
-            document.querySelectorAll('.btn').forEach(b => b.disabled = true);
+        function answer(choice) {
+            // Скрываем вопрос, показываем загрузку
             document.getElementById('questionCard').style.display = 'none';
+            document.getElementById('resultCard').classList.remove('show');
             document.getElementById('loading').classList.add('show');
 
-            // Отправляем данные боту
-            try {
-                const response = await fetch('/api/spin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ user_id: userId, choice: choice })
-                });
-
-                const data = await response.json();
-                showResult(data);
-            } catch (error) {
-                console.error('Ошибка:', error);
-                // Fallback: генерируем локально (если бэкенд недоступен)
+            // Имитация задержки
+            setTimeout(() => {
                 const score = Math.floor(Math.random() * 101);
+
+                // Подбираем картинку под процент
+                let imageUrl;
+                if (score <= 15) imageUrl = 'https://images.unsplash.com/photo-1615818499660-32b53b44581f?w=500';
+                else if (score <= 40) imageUrl = 'https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?w=500';
+                else if (score <= 70) imageUrl = 'https://images.unsplash.com/photo-1557800636-894a64c1696f?w=500';
+                else if (score <= 95) imageUrl = 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500';
+                else if (score <= 99) imageUrl = 'https://images.unsplash.com/photo-1610375461246-83df859d849d?w=500';
+                else imageUrl = 'https://images.unsplash.com/photo-1540541338287-41700207dee6?w=500';
+
                 showResult({
                     name: getGiftName(score),
                     score: score,
-                    image_url: 'https://images.unsplash.com/photo-1540541338287-41700207dee6?w=500'
+                    image_url: imageUrl
                 });
-            }
+            }, 2000);
         }
 
         function showResult(data) {
@@ -262,16 +257,21 @@
             document.getElementById('resultScore').textContent = `Твоя степень хорошевести: ${data.score}%`;
             document.getElementById('resultImage').src = data.image_url;
 
-            // Вибрация при получении подарка
             if (tg.HapticFeedback) {
                 tg.HapticFeedback.notificationOccurred('success');
             }
         }
 
         function retry() {
+            // Скрываем результат и загрузку
             document.getElementById('resultCard').classList.remove('show');
+            document.getElementById('loading').classList.remove('show');
+
+            // Показываем вопрос
             document.getElementById('questionCard').style.display = 'block';
-            document.querySelectorAll('.btn').forEach(b => b.disabled = false);
+
+            // Прокручиваем вверх
+            window.scrollTo(0, 0);
         }
 
         function getGiftName(score) {
@@ -281,15 +281,6 @@
             if (score <= 95) return 'Ты получил новенький гаджет!';
             if (score <= 99) return 'Ты получил золотой слиток!';
             return 'ВАУ! 100%! Вилла на Мальдивах и яхта!';
-        }
-
-        // Отправляем данные боту при закрытии (опционально)
-        function sendDataToBot() {
-            const resultData = {
-                name: document.getElementById('resultName').textContent,
-                score: document.getElementById('resultScore').textContent
-            };
-            tg.sendData(JSON.stringify(resultData));
         }
     </script>
 </body>
