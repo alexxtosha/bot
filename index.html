@@ -39,7 +39,7 @@
             font-size: 14px;
         }
 
-        .question-card {
+        .question-card, .result-card, .inventory-card {
             background: rgba(255, 255, 255, 0.1);
             backdrop-filter: blur(10px);
             border-radius: 20px;
@@ -51,6 +51,10 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
 
+        .result-card {
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+
         .question-card h2 {
             font-size: 22px;
             margin-bottom: 20px;
@@ -60,6 +64,7 @@
             display: flex;
             gap: 15px;
             width: 100%;
+            margin-bottom: 15px;
         }
 
         .btn {
@@ -92,26 +97,12 @@
             cursor: not-allowed;
         }
 
-        .result-card {
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            border-radius: 20px;
-            padding: 30px;
+        .btn-inventory {
+            background: linear-gradient(135deg, #FF9800, #F57C00);
+            color: white;
             width: 100%;
-            max-width: 400px;
-            text-align: center;
-            display: none;
-            border: 1px solid rgba(255, 215, 0, 0.3);
-        }
-
-        .result-card.show {
-            display: block;
-            animation: fadeIn 0.5s;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
+            padding: 15px;
+            margin-bottom: 15px;
         }
 
         .result-image {
@@ -137,6 +128,14 @@
 
         .btn-retry {
             background: linear-gradient(135deg, #2196F3, #1976D2);
+            color: white;
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .btn-back {
+            background: linear-gradient(135deg, #9E9E9E, #757575);
             color: white;
             width: 100%;
             padding: 15px;
@@ -166,25 +165,104 @@
             to { transform: rotate(360deg); }
         }
 
+        .inventory-card {
+            display: none;
+        }
+
+        .inventory-card.show {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
         .stats {
             background: rgba(255, 255, 255, 0.05);
             border-radius: 15px;
             padding: 15px;
-            width: 100%;
-            max-width: 400px;
-            margin-top: 20px;
-            font-size: 14px;
+            margin-bottom: 20px;
+            text-align: left;
         }
 
         .stats-row {
             display: flex;
             justify-content: space-between;
-            padding: 5px 0;
+            padding: 8px 0;
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
 
         .stats-row:last-child {
             border-bottom: none;
+        }
+
+        .stats-label {
+            color: #aaa;
+        }
+
+        .stats-value {
+            font-weight: bold;
+            color: #ffd700;
+        }
+
+        .gifts-list {
+            text-align: left;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .gift-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .gift-item-image {
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            object-fit: cover;
+        }
+
+        .gift-item-info {
+            flex: 1;
+        }
+
+        .gift-item-name {
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .gift-item-details {
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        .btn-clear {
+            background: linear-gradient(135deg, #f44336, #d32f2f);
+            color: white;
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        .empty-inventory {
+            text-align: center;
+            padding: 40px 20px;
+            color: #aaa;
+        }
+
+        .empty-inventory-icon {
+            font-size: 60px;
+            margin-bottom: 15px;
         }
     </style>
 </head>
@@ -200,6 +278,7 @@
             <button class="btn btn-yes" onclick="answer('good')">😇 Да</button>
             <button class="btn btn-no" onclick="answer('bad')">😈 Нет</button>
         </div>
+        <button class="btn btn-inventory" onclick="showInventory()">📦 Инвентарь</button>
     </div>
 
     <div class="loading" id="loading">
@@ -212,9 +291,16 @@
         <div class="result-name" id="resultName"></div>
         <div class="result-score" id="resultScore"></div>
         <button class="btn btn-retry" onclick="retry()">🔄 Попробовать ещё раз</button>
+        <button class="btn btn-inventory" onclick="showInventory()">📦 Инвентарь</button>
     </div>
 
-    <div class="stats" id="stats"></div>
+    <div class="inventory-card" id="inventoryCard">
+        <h2 style="margin-bottom: 20px; color: #ffd700;">📦 Твой инвентарь</h2>
+
+        <div id="inventoryContent"></div>
+
+        <button class="btn btn-back" onclick="backToGame()">← Назад к игре</button>
+    </div>
 
     <script>
         const tg = window.Telegram.WebApp;
@@ -222,30 +308,65 @@
         tg.ready();
 
         let userId = tg.initDataUnsafe?.user?.id || 1;
+        let inventory = loadInventory();
+
+        function loadInventory() {
+            const saved = localStorage.getItem(`inventory_${userId}`);
+            return saved ? JSON.parse(saved) : [];
+        }
+
+        function saveInventory() {
+            localStorage.setItem(`inventory_${userId}`, JSON.stringify(inventory));
+        }
+
+        function getGiftData(score) {
+            let name, imageUrl;
+            if (score <= 15) {
+                name = 'Ты получил... уголек.';
+                imageUrl = 'https://images.unsplash.com/photo-1615818499660-32b53b44581f?w=500';
+            } else if (score <= 40) {
+                name = 'Ты получил теплые носки.';
+                imageUrl = 'https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?w=500';
+            } else if (score <= 70) {
+                name = 'Ты получил мешок мандаринок!';
+                imageUrl = 'https://images.unsplash.com/photo-1557800636-894a64c1696f?w=500';
+            } else if (score <= 95) {
+                name = 'Ты получил новенький гаджет!';
+                imageUrl = 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500';
+            } else if (score <= 99) {
+                name = 'Ты получил золотой слиток!';
+                imageUrl = 'https://images.unsplash.com/photo-1610375461246-83df859d849d?w=500';
+            } else {
+                name = 'ВАУ! 100%! Вилла на Мальдивах и яхта!';
+                imageUrl = 'https://images.unsplash.com/photo-1540541338287-41700207dee6?w=500';
+            }
+            return { name, imageUrl };
+        }
 
         function answer(choice) {
-            // Скрываем вопрос, показываем загрузку
             document.getElementById('questionCard').style.display = 'none';
             document.getElementById('resultCard').classList.remove('show');
+            document.getElementById('inventoryCard').classList.remove('show');
             document.getElementById('loading').classList.add('show');
 
-            // Имитация задержки
             setTimeout(() => {
                 const score = Math.floor(Math.random() * 101);
+                const giftData = getGiftData(score);
 
-                // Подбираем картинку под процент
-                let imageUrl;
-                if (score <= 15) imageUrl = 'https://images.unsplash.com/photo-1615818499660-32b53b44581f?w=500';
-                else if (score <= 40) imageUrl = 'https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?w=500';
-                else if (score <= 70) imageUrl = 'https://images.unsplash.com/photo-1557800636-894a64c1696f?w=500';
-                else if (score <= 95) imageUrl = 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500';
-                else if (score <= 99) imageUrl = 'https://images.unsplash.com/photo-1610375461246-83df859d849d?w=500';
-                else imageUrl = 'https://images.unsplash.com/photo-1540541338287-41700207dee6?w=500';
+                // Сохраняем в инвентарь
+                const giftRecord = {
+                    date: new Date().toLocaleString('ru-RU'),
+                    score: score,
+                    name: giftData.name,
+                    image_url: giftData.imageUrl
+                };
+                inventory.push(giftRecord);
+                saveInventory();
 
                 showResult({
-                    name: getGiftName(score),
+                    name: giftData.name,
                     score: score,
-                    image_url: imageUrl
+                    image_url: giftData.imageUrl
                 });
             }, 2000);
         }
@@ -263,24 +384,102 @@
         }
 
         function retry() {
-            // Скрываем результат и загрузку
             document.getElementById('resultCard').classList.remove('show');
+            document.getElementById('inventoryCard').classList.remove('show');
             document.getElementById('loading').classList.remove('show');
-
-            // Показываем вопрос
             document.getElementById('questionCard').style.display = 'block';
-
-            // Прокручиваем вверх
             window.scrollTo(0, 0);
         }
 
-        function getGiftName(score) {
-            if (score <= 15) return 'Ты получил... уголек.';
-            if (score <= 40) return 'Ты получил теплые носки.';
-            if (score <= 70) return 'Ты получил мешок мандаринок!';
-            if (score <= 95) return 'Ты получил новенький гаджет!';
-            if (score <= 99) return 'Ты получил золотой слиток!';
-            return 'ВАУ! 100%! Вилла на Мальдивах и яхта!';
+        function showInventory() {
+            document.getElementById('questionCard').style.display = 'none';
+            document.getElementById('resultCard').classList.remove('show');
+            document.getElementById('loading').classList.remove('show');
+            document.getElementById('inventoryCard').classList.add('show');
+
+            renderInventory();
+            window.scrollTo(0, 0);
+        }
+
+        function renderInventory() {
+            const content = document.getElementById('inventoryContent');
+
+            if (inventory.length === 0) {
+                content.innerHTML = `
+                    <div class="empty-inventory">
+                        <div class="empty-inventory-icon">🎁</div>
+                        <p>Твой инвентарь пуст!</p>
+                        <p style="font-size: 12px; margin-top: 10px;">Нажми "Назад" и получи свой первый подарок</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Статистика
+            const total = inventory.length;
+            const avgScore = Math.round(inventory.reduce((sum, g) => sum + g.score, 0) / total);
+            const bestScore = Math.max(...inventory.map(g => g.score));
+            const uniqueGifts = new Set(inventory.map(g => g.name)).size;
+
+            let html = `
+                <div class="stats">
+                    <div class="stats-row">
+                        <span class="stats-label">Всего подарков:</span>
+                        <span class="stats-value">${total}</span>
+                    </div>
+                    <div class="stats-row">
+                        <span class="stats-label">Уникальных подарков:</span>
+                        <span class="stats-value">${uniqueGifts}</span>
+                    </div>
+                    <div class="stats-row">
+                        <span class="stats-label">Средний процент:</span>
+                        <span class="stats-value">${avgScore}%</span>
+                    </div>
+                    <div class="stats-row">
+                        <span class="stats-label">Лучший результат:</span>
+                        <span class="stats-value">${bestScore}%</span>
+                    </div>
+                </div>
+                <h3 style="margin-bottom: 15px; color: #ffd700;">Последние подарки:</h3>
+                <div class="gifts-list">
+            `;
+
+            // Показываем последние 10 подарков (новые сверху)
+            const recentGifts = inventory.slice(-10).reverse();
+            recentGifts.forEach(gift => {
+                html += `
+                    <div class="gift-item">
+                        <img class="gift-item-image" src="${gift.image_url}" alt="${gift.name}">
+                        <div class="gift-item-info">
+                            <div class="gift-item-name">${gift.name}</div>
+                            <div class="gift-item-details">${gift.score}% • ${gift.date}</div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `</div>`;
+            html += `<button class="btn btn-clear" onclick="clearInventory()">🗑 Очистить инвентарь</button>`;
+
+            content.innerHTML = html;
+        }
+
+        function clearInventory() {
+            if (confirm('Ты уверен, что хочешь очистить весь инвентарь?')) {
+                inventory = [];
+                saveInventory();
+                renderInventory();
+
+                if (tg.HapticFeedback) {
+                    tg.HapticFeedback.notificationOccurred('warning');
+                }
+            }
+        }
+
+        function backToGame() {
+            document.getElementById('inventoryCard').classList.remove('show');
+            document.getElementById('questionCard').style.display = 'block';
+            window.scrollTo(0, 0);
         }
     </script>
 </body>
